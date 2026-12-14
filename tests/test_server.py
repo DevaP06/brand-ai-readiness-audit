@@ -238,10 +238,12 @@ def test_assistant_is_asked_once_per_audit_never_per_page_view(client, monkeypat
 def test_databases_from_before_the_representation_column_still_open(tmp_path, monkeypatch):
     db_file = tmp_path / "old.db"
     with sqlite3.connect(db_file) as db:
-        db.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, domain TEXT NOT NULL, status TEXT NOT NULL, "
-                   "created_at TEXT NOT NULL, finished_at TEXT, report_json TEXT, error TEXT)")
-        db.execute("INSERT INTO jobs VALUES ('old', 'example.com', 'done', 'then', 'then', ?, NULL)",
-                   (json.dumps(_fake_run_audit("example.com", on_page=lambda _: None)),))
+        db.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, domain TEXT NOT NULL, "
+                   "status TEXT NOT NULL, created_at TEXT NOT NULL, finished_at TEXT, "
+                   "report_json TEXT, error TEXT)")
+        old_report = json.dumps(_fake_run_audit("example.com", on_page=lambda _: None))
+        db.execute("INSERT INTO jobs VALUES ('old', 'example.com', 'done', 'then', 'then', ?, "
+                   "NULL)", (old_report,))
     monkeypatch.setenv("BRAIAUDIT_DB", str(db_file))
     with TestClient(server.app) as c:
         rep = c.get("/api/audits/old/representation").json()

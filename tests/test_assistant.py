@@ -608,7 +608,9 @@ class _FakeResponse:
 def test_gemini_provider_answers_maps_failures_and_honours_the_daily_cap(monkeypatch):
     sent = []
     replies = [
-        _FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": " Example is a site. "}]}}]}),
+        _FakeResponse(
+            200, {"candidates": [{"content": {"parts": [{"text": " Example is a site. "}]}}]}
+        ),
         _FakeResponse(429, {}),
         _FakeResponse(200, {"candidates": []}),  # withheld by a safety filter
     ]

@@ -14,6 +14,7 @@ how many headless browsers can be alive at once.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import functools
 import json
 import math
@@ -176,10 +177,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     with _db() as db:
         db.execute(_SCHEMA)
         # Databases created before the column existed.
-        try:
+        with contextlib.suppress(sqlite3.OperationalError):
             db.execute("ALTER TABLE jobs ADD COLUMN representation_json TEXT")
-        except sqlite3.OperationalError:
-            pass
         # A job the previous process was running can never finish now. Left
         # as "running" it would spin a client forever; say what happened.
         db.execute(

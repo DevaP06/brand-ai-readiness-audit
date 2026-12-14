@@ -427,6 +427,10 @@ p {
   color: var(--ink-faint);
 }
 
+.report-head .button {
+  margin-top: 0.9rem;
+}
+
 .score {
   display: flex;
   flex-direction: column;

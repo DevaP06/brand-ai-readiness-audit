@@ -55,6 +55,9 @@ export default function Report({
             {meta.crawl.pages_crawled} {meta.crawl.pages_crawled === 1 ? "page" : "pages"} read,{" "}
             {meta.crawl.pages_rendered} rendered.
           </p>
+          <button className="button" onClick={() => downloadReport(report, loadRepresentation)}>
+            Download full report (JSON)
+          </button>
         </div>
         <div className={`score${assessed ? "" : " score-absent"}`}>
           <span className="score-value">{scoreText(summary.readiness_score)}</span>
@@ -108,6 +111,19 @@ export default function Report({
       </footer>
     </main>
   );
+}
+
+/** Everything the page shows, as one JSON file to hand to an AI assistant.
+ *  The representation is stored server-side, so fetching it spends no quota. */
+async function downloadReport(report: ReportData, loadRepresentation: () => Promise<RepresentationData>) {
+  const representation = await loadRepresentation().catch(() => null);
+  const body = JSON.stringify({ report, assistant_representation: representation }, null, 2);
+  const url = URL.createObjectURL(new Blob([body], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${report.site}-ai-readiness-report.json`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function Overview({ report }: { report: ReportData }) {

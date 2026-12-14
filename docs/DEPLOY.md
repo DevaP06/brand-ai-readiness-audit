@@ -145,7 +145,7 @@ All set in `docker-compose.prod.yml`, under `app.environment`:
 
 | Variable | Production value | Meaning |
 |---|---|---|
-| `BRAIAUDIT_MAX_RENDER_PAGES` | `0` | Headless renders per audit. `0` is fast and light; `3` gives fuller results and needs B2s (4 GB) |
+| `BRAIAUDIT_MAX_RENDER_PAGES` | `3` | Headless renders per audit. `3` gives fuller results and needs the 4 GB VM; `0` is fast and light for a 1-2 GB VM |
 | `BRAIAUDIT_AUDITS_PER_HOUR` | `5` | Audits one visitor can start per hour |
 | `BRAIAUDIT_MAX_QUEUE` | `10` | Audits waiting or running before new ones are refused |
 

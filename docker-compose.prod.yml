@@ -15,10 +15,10 @@ services:
       - --proxy-headers
       - --forwarded-allow-ips=*
     environment:
-      # Renders off on the public demo: faster, lighter audits on a small
-      # box. Render-dependent checks are reported as a limitation, not
-      # skipped silently. Set to 3 for full rendering (needs ~2 GB RAM).
-      BRAIAUDIT_MAX_RENDER_PAGES: "0"
+      # Headless renders per audit: fuller results, ~300-500 MB RAM while a
+      # render runs (needs the 4 GB VM). Set to 0 on a 1-2 GB box: render-
+      # dependent checks are then reported as a limitation, not skipped silently.
+      BRAIAUDIT_MAX_RENDER_PAGES: "3"
       BRAIAUDIT_AUDITS_PER_HOUR: "5"
       BRAIAUDIT_MAX_QUEUE: "10"
     restart: unless-stopped

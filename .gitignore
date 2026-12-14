@@ -33,3 +33,4 @@ node_modules/
 # Secrets: API keys live here, never in git
 .env
 .env.*
+*.pem

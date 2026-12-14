@@ -1,49 +1,78 @@
-# Deploying to AWS Lightsail
+# Deploying to an Azure VM
 
 One small Linux server running the same Docker setup as local, with Caddy in
-front for HTTPS. No domain needed: the server's IP plus `.sslip.io` is a
-working hostname, and Caddy gets a real certificate for it.
+front for HTTPS. No domain needed: Azure gives the VM a free hostname
+(`<name>.<region>.cloudapp.azure.com`), and Caddy gets a real certificate for
+it.
 
-Expect a few dollars a month on a 2 GB plan. Check current Lightsail pricing,
-and that your AWS credits cover Lightsail.
+Paid from Azure for Students credit: when the credit runs out the VM stops,
+nothing is charged to you. Check the balance at
+<https://www.microsoftazuresponsorships.com/Balance>.
 
 ## 0. Before you start
 
 - **Push your code to GitHub.** The server clones from there, so local commits
   that aren't pushed won't be deployed.
-- **Set a budget alert.** AWS console → Billing → Budgets → Create budget →
-  "Monthly cost budget", e.g. $15, with an email alert. Do this first.
+- **Set a budget alert.** Portal → Cost Management → Budgets → Add, e.g. $20
+  a month, with an email alert.
 
 ## 1. Create the server
 
-In the [Lightsail console](https://lightsail.aws.amazon.com/):
+In the [Azure portal](https://portal.azure.com/) → **Virtual machines** →
+**Create** → **Azure virtual machine**:
 
-1. **Create instance.**
-2. Region: the one nearest you (for India, **Mumbai, ap-south-1**).
-3. Platform **Linux/Unix**, blueprint **OS Only → Ubuntu 24.04 LTS**.
-4. Plan: **2 GB RAM**. 1 GB is too small for the image build and the browser.
-5. Name it, e.g. `brand-audit`, and create.
+**Basics** tab:
 
-Then, in the instance's **Networking** tab:
+1. Subscription **Azure for Students**. Resource group: **Create new**,
+   `brand-audit`. Everything for this site lives in it, so deleting the group
+   later removes it all.
+2. Name `brand-audit`. Region **(Asia Pacific) Central India**, or the one
+   nearest you. If a size shows as unavailable, try another region.
+3. Image **Ubuntu Server 24.04 LTS - x64 Gen2**.
+4. Size: **B2ls_v2** (2 vCPU, 4 GB RAM, ~$33/month). Older B sizes such as
+   B2s and B1ms are being retired and may not be offered. Avoid D, E and F
+   series ($50+/month). 1 GB sizes are too small for the image build.
+5. Authentication **SSH public key**, username `azureuser`, key pair name
+   `brand-audit_key`.
+6. Inbound ports: **Allow selected ports**, tick **SSH (22)**, **HTTP (80)**
+   and **HTTPS (443)**. Keep 80: it's needed to issue the certificate.
 
-6. **Create static IP** and attach it to the instance. Without this the IP
-   can change on a reboot, and the HTTPS hostname is tied to it. A static IP
-   attached to a running instance costs nothing.
-7. Under **IPv4 Firewall**, add a rule for **HTTPS (443)**. SSH (22) and
-   HTTP (80) are open by default; keep 80, which is needed to issue the
-   certificate.
+**Disks** tab: OS disk type **Standard SSD** (Premium costs more and isn't
+needed).
 
-Note the static IP, e.g. `13.233.10.20`. Your site will be
-`https://13.233.10.20.sslip.io`.
+**Review + create** → **Create** → **Download private key and create
+resource**. Keep the `.pem` file: it's the only way in.
 
-## 2. Prepare the server
+## 2. Give it a hostname
 
-Open the instance and click **Connect using SSH** (a browser terminal). Run:
+On the VM's **Overview** page, next to **DNS name**, click **Not configured**.
+Set **DNS name label** to e.g. `brand-audit-yourname` and **Save**.
+
+Your site will be `https://brand-audit-yourname.centralindia.cloudapp.azure.com`
+(the region part matches yours; the full name is shown back on Overview).
+
+While on that page, open the **Public IP address** link and check that
+**Assignment** is **Static**, so the address can't change on a restart.
+
+## 3. Connect
+
+From PowerShell on your PC, move the key somewhere safe and lock it down
+(SSH refuses a key other users can read):
+
+```powershell
+mkdir ~\.ssh -Force; mv ~\Downloads\brand-audit_key.pem ~\.ssh\
+icacls ~\.ssh\brand-audit_key.pem /inheritance:r /grant:r "$($env:USERNAME):R"
+ssh -i $HOME\.ssh\brand-audit_key.pem azureuser@<your-hostname>
+```
+
+## 4. Prepare the server
+
+On the server:
 
 ```bash
 # Docker
 curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker ubuntu
+sudo usermod -aG docker azureuser
 
 # 2 GB of swap, so the image build can't run out of memory
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
@@ -51,9 +80,9 @@ sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-**Close the terminal and reconnect**, so the docker group takes effect.
+**Type `exit` and connect again**, so the docker group takes effect.
 
-## 3. Get the code
+## 5. Get the code
 
 ```bash
 git clone -b final_submission https://github.com/yashghule9/brand-ai-readiness-audit.git
@@ -65,35 +94,35 @@ GitHub username and a **personal access token** (GitHub → Settings → Develop
 settings → Personal access tokens) as the password. Your account password
 won't work.
 
-## 4. Configure
+## 6. Configure
 
-Create `.env` in the project folder (it is git-ignored), replacing the IP
-with yours:
+Create `.env` in the project folder (it is git-ignored), with your hostname
+from step 2:
 
 ```bash
 cat > .env <<'EOF'
-SITE_ADDRESS=13.233.10.20.sslip.io
+SITE_ADDRESS=brand-audit-yourname.centralindia.cloudapp.azure.com
 EOF
 ```
 
 Later, the assistant API key goes in this same file, on its own line.
 
-## 5. Start it
+## 7. Start it
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
 The first build takes several minutes: it downloads a ~3.5 GB browser image.
-When it's done, open `https://13.233.10.20.sslip.io`. The certificate is
-issued on the first visit, which can take a few seconds.
+When it's done, open `https://<your-hostname>`. The certificate is issued on
+the first visit, which can take a few seconds.
 
 ## Day to day
 
 | Task | Command (from the project folder) |
 |---|---|
 | Watch logs | `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f` |
-| Deploy new code | `git pull`, then the start command from step 5 |
+| Deploy new code | `git pull`, then the start command from step 7 |
 | Stop | `docker compose -f docker-compose.yml -f docker-compose.prod.yml down` |
 
 Audit history and certificates are kept in Docker volumes, so they survive
@@ -106,36 +135,33 @@ echo "alias prod='docker compose -f docker-compose.yml -f docker-compose.prod.ym
 # then: prod up -d --build   /   prod logs -f   /   prod down
 ```
 
+To stop spending credit, **Stop** the VM in the portal (compute billing stops;
+the disk and IP still cost a little). To remove everything, delete the
+`brand-audit` resource group.
+
 ## Settings
 
 All set in `docker-compose.prod.yml`, under `app.environment`:
 
 | Variable | Production value | Meaning |
 |---|---|---|
-| `BRAIAUDIT_MAX_RENDER_PAGES` | `0` | Headless renders per audit. `0` is fast and light; `3` gives fuller results and needs the 2 GB plan |
+| `BRAIAUDIT_MAX_RENDER_PAGES` | `0` | Headless renders per audit. `0` is fast and light; `3` gives fuller results and needs B2s (4 GB) |
 | `BRAIAUDIT_AUDITS_PER_HOUR` | `5` | Audits one visitor can start per hour |
 | `BRAIAUDIT_MAX_QUEUE` | `10` | Audits waiting or running before new ones are refused |
 
-## Optional hardening
-
-The crawler already refuses the cloud metadata address (`169.254.169.254`).
-As a second layer, require session tokens for the metadata service, so that
-even a request that somehow got through couldn't read it. From
-[AWS CloudShell](https://console.aws.amazon.com/cloudshell/), in your
-instance's region:
-
-```bash
-aws lightsail update-instance-metadata-options \
-  --instance-name brand-audit --http-tokens required --http-put-response-hop-limit 1
-```
+The crawler refuses the cloud metadata address (`169.254.169.254`), and
+Azure's metadata service also rejects any request without a `Metadata: true`
+header, which the crawler never sends.
 
 ## If something goes wrong
 
-- **Site doesn't load at all:** check that the firewall has 443 open and that
-  `SITE_ADDRESS` in `.env` matches the static IP exactly.
+- **Site doesn't load at all:** check the VM's **Networking** tab allows 443
+  inbound, and that `SITE_ADDRESS` in `.env` matches the DNS name exactly.
 - **Certificate errors:** port 80 must be open, since it's used to issue the
   certificate. Then `prod logs caddy`.
+- **`Permission denied (publickey)` on ssh:** wrong key file or user; the user
+  is `azureuser`.
 - **Build fails with `EOF` fetching an image:** a transient registry error.
   Run the start command again.
-- **Build killed / out of memory:** check the swap file from step 2 exists
+- **Build killed / out of memory:** check the swap file from step 4 exists
   (`swapon --show`).

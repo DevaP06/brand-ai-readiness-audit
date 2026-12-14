@@ -31,7 +31,7 @@ services:
       - "80:80"      # needed for the certificate challenge and the HTTP->HTTPS redirect
       - "443:443"
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env, e.g. 13.233.10.20.sslip.io}
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env, e.g. brand-audit.centralindia.cloudapp.azure.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data        # certificates: losing these forces re-issuing

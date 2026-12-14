@@ -23,3 +23,14 @@ Thumbs.db
 
 # Audit run output
 *.report.json
+
+# Web app job store
+*.db
+
+# Frontend
+node_modules/
+
+# Secrets: API keys live here, never in git
+.env
+.env.*
+*.pem

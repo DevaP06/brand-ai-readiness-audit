@@ -1,0 +1,473 @@
+{
+  "schema_version": "2.0",
+  "site": "basecamp.com",
+  "audited_at": "2026-10-20T17:52:42Z",
+  "site_info": {
+    "domain": "basecamp.com",
+    "url": "https://basecamp.com/",
+    "brand_name_candidates": [
+      "Basecamp",
+      "Basecamp \u2014 Get help from the Basecamp support team",
+      "Basecamp \u2014 Support Testimonials",
+      "Basecamp \u2014 Basecamp 5 is all new for 2026",
+      "Basecamp \u2014 Where we came from",
+      "Basecamp \u2014 Basecamp and accessibility",
+      "Basecamp \u2014 Basecamp CLI and Agent Skill: Agent first, agent native",
+      "Basecamp \u2014 Get Basecamp for iOS, Android, Mac, Windows, on the web, and on the command line",
+      "Basecamp \u2014 Before & After",
+      "Basecamp \u2014 Books we\u00e2\u0080\u0099ve written",
+      "Basecamp \u2014 Bootstrapped, profitable, &amp; proud",
+      "Basecamp \u2014 Breakfast with Basecamp",
+      "Basecamp \u2014 Join us for a free live class",
+      "Basecamp \u2014 Leaving the Cloud \u00e2\u0080\u0094 Cloud Computing Isn\u00e2\u0080\u0099t For Everyone",
+      "Basecamp \u2014 Get more out of your Basecamp experience"
+    ],
+    "declared_brand_name": "Basecamp",
+    "organization_legal_name": "",
+    "organization_same_as": []
+  },
+  "provenance": [],
+  "summary": {
+    "total_findings": 9,
+    "critical": 0,
+    "high": 3,
+    "medium": 4,
+    "readiness_score": 80,
+    "by_axis": {
+      "visibility": {
+        "score": 87,
+        "findings": 4,
+        "evidence_basis": {
+          "modes_fired": 4,
+          "modes_possible": 16
+        }
+      },
+      "staleness": {
+        "score": 76,
+        "findings": 1,
+        "evidence_basis": {
+          "modes_fired": 1,
+          "modes_possible": 7
+        }
+      },
+      "engagement": {
+        "score": 77,
+        "findings": 2,
+        "evidence_basis": {
+          "modes_fired": 2,
+          "modes_possible": 8
+        }
+      },
+      "identity": {
+        "score": 60,
+        "findings": 2,
+        "evidence_basis": {
+          "modes_fired": 2,
+          "modes_possible": 7
+        }
+      }
+    },
+    "score_formula": "Per axis: 100 x (1 - weight of failed modes / weight of that axis's evaluable modes), weights 25 critical / 12 high / 5 medium / 2 low. Axes are scored against themselves and never normalised against each other. null means nothing on that axis could be evaluated, and the whole score is null when no page yielded analysable content \u2014 an absent score, never a perfect or a failing one. Adding failure modes changes an axis's denominator, so scores are comparable only between runs with the same schema_version. Opportunities and audit limitations never affect the score.",
+    "headline": "9 issue(s) were found across 15 page(s) of basecamp.com, most of them on visibility (4 of 9).",
+    "top_priorities": [
+      {
+        "ref": "F-001",
+        "priority": "high",
+        "summary": "No Freshness Signal Distinguishes Current Facts From Old Ones",
+        "type": "finding"
+      },
+      {
+        "ref": "F-002",
+        "priority": "high",
+        "summary": "Pricing Pages Lack Product/Offer Structured Data",
+        "type": "finding"
+      },
+      {
+        "ref": "F-003",
+        "priority": "high",
+        "summary": "Public Entity Record Does Not Point Back To This Site",
+        "type": "finding"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F-001",
+      "title": "No Freshness Signal Distinguishes Current Facts From Old Ones",
+      "severity": "high",
+      "evidence": "Crawled 15 page(s); 15/15 exhibit this failure mode.",
+      "suggested_action": {
+        "summary": "Add dateModified and datePublished to the JSON-LD of every page whose facts change, and show a visible \"last updated\" line for the human reader. Keep sitemap lastmod values accurate on each edit, and ping IndexNow on publish so crawlers are alerted rather than waiting for their next scheduled pass.",
+        "priority": "high"
+      },
+      "affected_urls": [
+        "https://basecamp.com/",
+        "https://basecamp.com/5",
+        "https://basecamp.com/about",
+        "https://basecamp.com/accessibility",
+        "https://basecamp.com/agents",
+        "https://basecamp.com/apps",
+        "https://basecamp.com/before-and-after",
+        "https://basecamp.com/books",
+        "https://basecamp.com/bootstrapped",
+        "https://basecamp.com/breakfast",
+        "https://basecamp.com/classes",
+        "https://basecamp.com/cloud-exit",
+        "https://basecamp.com/community",
+        "https://basecamp.com/support",
+        "https://basecamp.com/support/testimonials"
+      ],
+      "category": "semantic_deficit",
+      "axis": "staleness",
+      "confidence": "high",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    },
+    {
+      "id": "F-002",
+      "title": "Pricing Pages Lack Product/Offer Structured Data",
+      "severity": "high",
+      "evidence": "Crawled 15 page(s); 1/15 exhibit this failure mode, e.g. https://basecamp.com/cloud-exit.",
+      "suggested_action": {
+        "summary": "Add Product and Offer JSON-LD to the templates that quote prices: name, sku, image, description, plus offers with price, priceCurrency, availability and priceValidUntil. priceValidUntil matters more than it looks \u2014 it tells a retrieval pipeline when to stop trusting the number instead of quoting a stale one indefinitely.",
+        "priority": "high"
+      },
+      "affected_urls": [
+        "https://basecamp.com/cloud-exit"
+      ],
+      "category": "semantic_deficit",
+      "axis": "visibility",
+      "confidence": "low",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    },
+    {
+      "id": "F-003",
+      "title": "Public Entity Record Does Not Point Back To This Site",
+      "severity": "high",
+      "evidence": "Crawled 15 page(s); 1/15 exhibit this failure mode, e.g. https://basecamp.com/.",
+      "suggested_action": {
+        "summary": "Determine whether the record describes this brand or a different one. If it is this brand, correct its official-website property to the current domain. If it is a different entity sharing the name, create a distinct record for this brand with disambiguating context \u2014 industry, founding date, registered address \u2014 and link it from the site's Organization schema via sameAs so the two are separable.",
+        "priority": "high"
+      },
+      "affected_urls": [
+        "https://basecamp.com/"
+      ],
+      "category": "semantic_deficit",
+      "axis": "identity",
+      "confidence": "low",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    },
+    {
+      "id": "F-004",
+      "title": "Lazy-Loaded Content Requires Scroll Interaction To Appear",
+      "severity": "medium",
+      "evidence": "Crawled 15 page(s); 3/15 exhibit this failure mode, e.g. https://basecamp.com/.",
+      "suggested_action": {
+        "summary": "Put below-the-fold text in the initial HTML and reserve lazy loading for images via native loading=\"lazy\", rather than injecting text nodes on scroll. Where an intersection-observer pattern must stay, ship the same content in the server response (or a <noscript> block) so a non-scrolling crawler still reads it.",
+        "priority": "medium"
+      },
+      "affected_urls": [
+        "https://basecamp.com/",
+        "https://basecamp.com/5",
+        "https://basecamp.com/agents"
+      ],
+      "category": "rendering_and_execution",
+      "axis": "visibility",
+      "confidence": "low",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    },
+    {
+      "id": "F-005",
+      "title": "High Noise-to-Content Ratio Obstructs Data Extraction",
+      "severity": "medium",
+      "evidence": "Crawled 15 page(s); 10/15 exhibit this failure mode, e.g. https://basecamp.com/about.",
+      "suggested_action": {
+        "summary": "Raise the main-content-to-chrome ratio on template pages: wrap primary content in <main>/<article>, place repeated navigation and footer blocks behind semantic landmarks, and stop duplicating the full site menu on every page. Extractors score density per page, so a product page that is 80% navigation reads as a navigation page.",
+        "priority": "medium"
+      },
+      "affected_urls": [
+        "https://basecamp.com/about",
+        "https://basecamp.com/accessibility",
+        "https://basecamp.com/agents",
+        "https://basecamp.com/apps",
+        "https://basecamp.com/books",
+        "https://basecamp.com/bootstrapped",
+        "https://basecamp.com/classes",
+        "https://basecamp.com/cloud-exit",
+        "https://basecamp.com/community",
+        "https://basecamp.com/support"
+      ],
+      "category": "content_noise",
+      "axis": "visibility",
+      "confidence": "medium",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    },
+    {
+      "id": "F-006",
+      "title": "Information Fragmented Across Multiple Subpages",
+      "severity": "medium",
+      "evidence": "Crawled 15 page(s); 1/15 exhibit this failure mode, e.g. https://basecamp.com/support/testimonials.",
+      "suggested_action": {
+        "summary": "Consolidate the facts that answer one question onto one page: price, availability, key specs and the support path belong on the product page itself rather than scattered across separate pricing, FAQ and shipping pages. Assistants synthesise most reliably when a single retrieved document answers the question completely.",
+        "priority": "medium"
+      },
+      "affected_urls": [
+        "https://basecamp.com/support/testimonials"
+      ],
+      "category": "discovery_and_pathing",
+      "axis": "engagement",
+      "confidence": "low",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    },
+    {
+      "id": "F-007",
+      "title": "No Machine-Readable Contact Or Location Details",
+      "severity": "medium",
+      "evidence": "Crawled 15 page(s); 12/15 exhibit this failure mode, e.g. https://basecamp.com/5.",
+      "suggested_action": {
+        "summary": "Publish contact details in markup, not only in an image or a contact form: a tel/mailto link, a postal address, or ContactPoint structured data. Keep the same details across every directory listing so the signature is consistent wherever it is encountered.",
+        "priority": "medium"
+      },
+      "affected_urls": [
+        "https://basecamp.com/5",
+        "https://basecamp.com/agents",
+        "https://basecamp.com/apps",
+        "https://basecamp.com/before-and-after",
+        "https://basecamp.com/books",
+        "https://basecamp.com/bootstrapped",
+        "https://basecamp.com/breakfast",
+        "https://basecamp.com/classes",
+        "https://basecamp.com/cloud-exit",
+        "https://basecamp.com/community",
+        "https://basecamp.com/support",
+        "https://basecamp.com/support/testimonials"
+      ],
+      "category": "semantic_deficit",
+      "axis": "identity",
+      "confidence": "medium",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    },
+    {
+      "id": "F-008",
+      "title": "Absent Semantic HTML Structure Undermines Reliable Parsing",
+      "severity": "low",
+      "evidence": "Crawled 15 page(s); 5/15 exhibit this failure mode, e.g. https://basecamp.com/.",
+      "suggested_action": {
+        "summary": "Use real semantic HTML: <h1>-<h3> for the actual heading hierarchy, <p> for prose, <table> for specifications, and <main>/<article>/<section> for structure. Chunking pipelines split on these boundaries; a page built entirely from <div>s gets split arbitrarily and its facts end up separated from the headings that give them meaning.",
+        "priority": "low"
+      },
+      "affected_urls": [
+        "https://basecamp.com/",
+        "https://basecamp.com/5",
+        "https://basecamp.com/agents",
+        "https://basecamp.com/support",
+        "https://basecamp.com/support/testimonials"
+      ],
+      "category": "content_noise",
+      "axis": "visibility",
+      "confidence": "low",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    },
+    {
+      "id": "F-009",
+      "title": "Deep Page Offers No Breadcrumb Trail",
+      "severity": "low",
+      "evidence": "Crawled 15 page(s); 1/15 exhibit this failure mode, e.g. https://basecamp.com/support/testimonials.",
+      "suggested_action": {
+        "summary": "Add a breadcrumb trail to templates below the top level, and mark it up as BreadcrumbList. It orients direct arrivals and gives extraction a cheap, reliable read on site hierarchy.",
+        "priority": "low"
+      },
+      "affected_urls": [
+        "https://basecamp.com/support/testimonials"
+      ],
+      "category": "discovery_and_pathing",
+      "axis": "engagement",
+      "confidence": "low",
+      "source_type": "scored",
+      "signal_type": "field",
+      "parse_status": "ok"
+    }
+  ],
+  "audit_limitations": [],
+  "opportunities": [
+    {
+      "priority": "high",
+      "axis": "staleness",
+      "summary": "Add dateModified and datePublished to the JSON-LD on every page whose facts change, show a visible \"last updated\" line, and keep sitemap lastmod values accurate on each edit. Ping IndexNow (which Bing, and through it Copilot, consumes) on publish so updates are pulled promptly instead of waiting for the next crawl.",
+      "rationale": "Without a machine-readable date, a 2019 snapshot and a 2024 page look equally current to a retrieval pipeline, so the older and more-corroborated version tends to win. Freshness has to be stated, not implied by a redesign.",
+      "id": "O-001"
+    },
+    {
+      "priority": "high",
+      "axis": "visibility",
+      "summary": "Audit and correct listings on the marketplaces and review sites that rank for your category queries, and make it easy for independent reviewers to be accurate \u2014 publish a press kit with spec sheets and current pricing. This is a corroboration play, not advertising: the goal is that facts about you exist, consistently, off your own domain.",
+      "rationale": "For category queries, live retrieval is dominated by marketplaces, review sites and forum threads rather than brand-owned domains. If a brand is absent or misdescribed on those surfaces, its own site can be flawless and still never enter the candidate set.",
+      "id": "O-002"
+    },
+    {
+      "priority": "high",
+      "axis": "visibility",
+      "summary": "Keep a fixed panel of realistic prompts \u2014 category questions, direct brand questions, price and fact probes \u2014 and run them across the assistants your customers use on a regular cadence. Log whether the brand is named, whether it is cited with a source link, which URL is cited, and which competitors appear instead. Track share-of-voice and fact-accuracy over time; these are the KPIs the rest of this report is upstream of.",
+      "rationale": "Neither this audit nor any on-site change can tell you what an assistant actually says about the brand. That has to be sampled directly, and it is the only metric that measures the outcome rather than a proxy for it.",
+      "id": "O-003"
+    },
+    {
+      "priority": "high",
+      "axis": "visibility",
+      "summary": "Publish content shaped like the questions being asked: category and comparison pages, \"best X for Y\" guides, and an FAQ page whose headings are verbatim user questions. Mirror real query phrasing in titles and H2s rather than internal product naming.",
+      "rationale": "People ask assistants comparative, price-bounded, colloquial questions (\"best running shoes under 6000 in India\"), not brand questions. Pages written only in brand vocabulary lose the retrieval race to third-party listicles that mirror the query's own phrasing.",
+      "id": "O-004"
+    },
+    {
+      "priority": "medium",
+      "axis": "engagement",
+      "summary": "Segment analytics by referrer class so AI-assistant arrivals are measurable separately from organic search and direct, and track bounce rate, scroll depth and conversion for that cohort. Watch server logs for the AI crawler user-agents too, to confirm they are actually fetching and how often.",
+      "rationale": "This audit observes the site from outside and cannot see who arrives or what they do next. Without first-party segmentation there is no way to tell whether engagement fixes worked.",
+      "id": "O-005"
+    },
+    {
+      "priority": "medium",
+      "axis": "identity",
+      "summary": "Claim a Wikidata entity with sameAs links to the official domain and verified profiles, and add disambiguating context to the on-site Organization schema: industry, foundingDate, registered address. Keep the brand descriptor identical across every directory and listing so the entity signature is consistent wherever it appears.",
+      "rationale": "A brand name shared with a larger entity (an airline, a mythological figure, an unrelated company) loses the disambiguation contest by default \u2014 the assistant resolves the name to whichever entity has stronger corroboration, and the brand vanishes from the answer even though its name was processed.",
+      "id": "O-006"
+    },
+    {
+      "priority": "medium",
+      "axis": "staleness",
+      "summary": "301 each retired product URL to its successor, and state the succession in body text on the destination page. Keep the sentence explicit enough to be quoted: \"<retired model> has been discontinued and is replaced by <successor>.\"",
+      "rationale": "Deleting a discontinued product's page destroys the update relationship between old and new facts. Crawlers see a dead end and keep trusting cached third-party copies of the old listing.",
+      "id": "O-007"
+    },
+    {
+      "priority": "medium",
+      "axis": "staleness",
+      "summary": "Publish a Press/Facts page carrying the current tagline, logo, founding date, leadership, product line and pricing, each with the date it took effect and the prior value it replaced. Link it from the footer so it is reachable from every page.",
+      "rationale": "Corrections propagate only if there is something quotable to propagate. A single dated page stating current brand facts gives every downstream surface \u2014 retrieval pipelines, journalists, directory editors \u2014 one authoritative thing to cite.",
+      "id": "O-008"
+    }
+  ],
+  "meta": {
+    "coverage": {
+      "ontology_version": "2.5",
+      "skills_engaged": [
+        "content-cleaner",
+        "crawl-render-audit",
+        "offsite-corroboration",
+        "pipeline",
+        "query-guided-discovery",
+        "query-guided-discovery:target_queries",
+        "website-observer"
+      ],
+      "categories": {
+        "rendering_and_execution": {
+          "label": "Rendering & Execution Failures",
+          "total_failure_modes": 7,
+          "evaluated_failure_modes": 7,
+          "coverage_pct": 100.0,
+          "not_evaluated": []
+        },
+        "content_noise": {
+          "label": "Content Noise & Layout Distortions",
+          "total_failure_modes": 6,
+          "evaluated_failure_modes": 6,
+          "coverage_pct": 100.0,
+          "not_evaluated": []
+        },
+        "discovery_and_pathing": {
+          "label": "Crawl Discovery & Pathing Failures",
+          "total_failure_modes": 6,
+          "evaluated_failure_modes": 6,
+          "coverage_pct": 100.0,
+          "not_evaluated": []
+        },
+        "semantic_deficit": {
+          "label": "Semantic Deficit & Data Integrity",
+          "total_failure_modes": 16,
+          "evaluated_failure_modes": 16,
+          "coverage_pct": 100.0,
+          "not_evaluated": []
+        },
+        "compliance_and_access": {
+          "label": "Compliance & Access Governance",
+          "total_failure_modes": 7,
+          "evaluated_failure_modes": 7,
+          "coverage_pct": 100.0,
+          "not_evaluated": []
+        }
+      },
+      "overall_coverage_pct": 100.0
+    },
+    "validation": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "no_duplicate_titles",
+          "passed": true,
+          "means": "every finding is for a distinct concept, not a re-report of another"
+        },
+        {
+          "name": "no_duplicate_ids",
+          "passed": true,
+          "means": "every finding has a unique id"
+        },
+        {
+          "name": "sequential_ids",
+          "passed": true,
+          "means": "ids are sequential F-001, F-002, ... with no gaps"
+        },
+        {
+          "name": "evidence_non_empty",
+          "passed": true,
+          "means": "every finding cites concrete, non-empty evidence"
+        },
+        {
+          "name": "severity_sorted",
+          "passed": true,
+          "means": "findings are ordered critical -> high -> medium -> low"
+        },
+        {
+          "name": "summary_matches_findings",
+          "passed": true,
+          "means": "the summary block's counts are recomputable from the findings array"
+        },
+        {
+          "name": "sequential_opportunity_ids",
+          "passed": true,
+          "means": "opportunity ids are sequential O-001, O-002, ... with no gaps"
+        },
+        {
+          "name": "every_finding_has_an_action",
+          "passed": true,
+          "means": "no problem is reported without telling the reader what to do about it"
+        }
+      ],
+      "notes": [
+        "2 findings affect exactly the same page(s) (https://basecamp.com/support/testimonials) and may share a root cause rather than being independent problems: Information Fragmented Across Multiple Subpages; Deep Page Offers No Breadcrumb Trail."
+      ]
+    },
+    "crawl": {
+      "pages_crawled": 15,
+      "pages_unreachable": [],
+      "stopped_early": false,
+      "note": "",
+      "render_triggered": true,
+      "pages_rendered": 1
+    }
+  }
+}

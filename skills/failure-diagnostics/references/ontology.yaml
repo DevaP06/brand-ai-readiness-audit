@@ -41,7 +41,7 @@
 # runtime — but a signal it lists must actually be emitted by some producer
 # or it will simply never fire.
 
-ontology_version: "2.4"
+ontology_version: "2.6"
 
 categories:
   rendering_and_execution:
@@ -171,10 +171,11 @@ failure_modes:
     signals: [render_backend_unavailable]
     description: >
       A page was flagged as likely client-side-rendered or interaction-
-      gated, but no headless-render backend was available (or the render
-      budget for this audit was exhausted), so JavaScript-dependent
-      content could not be confirmed either way. This is an honest
-      coverage gap, not a finding about the site itself.
+      gated, but no headless-render backend was available, so
+      JavaScript-dependent content could not be confirmed either way. This
+      is an honest coverage gap, not a finding about the site itself. (A
+      backend that is installed but whose per-audit render budget ran out
+      is a different gap with a different fix: RENDER_BUDGET_EXHAUSTED.)
     axis: visibility
     remediation: >
       No site change is implied by this finding — it records what this audit could
@@ -184,6 +185,55 @@ failure_modes:
     recovery_strategy: crawl-render-audit
     recommended_tool: playwright
     audit_finding_title: "Render-Dependent Checks Could Not Be Verified"
+
+  RENDER_BUDGET_EXHAUSTED:
+    category: rendering_and_execution
+    kind: limitation
+    severity: medium
+    match_mode: all
+    signals: [render_budget_exhausted]
+    description: >
+      The render backend works, but each audit renders only a fixed number
+      of pages in a headless browser, because rendering costs seconds and
+      memory per page. Further pages that also looked client-side-rendered
+      or interaction-gated were read as static HTML only, so their
+      JavaScript-dependent content was neither confirmed nor ruled out. The
+      sampled renders usually settle the question for the whole site, since
+      rendering behaviour is a template-level property, not a per-page one.
+    axis: visibility
+    remediation: >
+      No site change is implied by this finding — it records what this audit
+      did not render. To check these pages too, re-run with a higher render
+      budget: --max-render-pages on the CLI, or BRAIAUDIT_MAX_RENDER_PAGES for
+      the web app. Each extra page adds roughly 20 seconds.
+    recovery_strategy: crawl-render-audit
+    recommended_tool: playwright
+    audit_finding_title: "Some Pages Were Not Rendered Within This Audit's Render Budget"
+
+  RENDER_PAGE_FAILED:
+    category: rendering_and_execution
+    kind: limitation
+    severity: medium
+    match_mode: all
+    signals: [render_page_failed]
+    description: >
+      The headless browser launched normally, but rendering this particular
+      page failed partway through, so its JavaScript-dependent content was
+      neither confirmed nor ruled out. The usual cause is the page
+      navigating, reloading or replacing its document while it was being
+      measured, which is often transient. This is a gap in what the audit
+      saw, not a finding about the site, and it does not mean the render
+      backend is missing.
+    axis: visibility
+    remediation: >
+      No site change is implied by this finding on its own. Re-run the audit:
+      a transient failure usually clears. If the same page fails every time,
+      load it in a normal browser and check whether it redirects or reloads
+      itself on load — a page that keeps replacing its own document is hard
+      for any automated reader, assistants included, to capture.
+    recovery_strategy: crawl-render-audit
+    recommended_tool: playwright
+    audit_finding_title: "Some Pages Could Not Be Rendered"
 
   # ---------------------------------------------------------------------
   # 2. Content Noise & Layout Distortions
@@ -594,6 +644,10 @@ failure_modes:
       lose the retrieval race to third-party listicles that mirror the
       query's own phrasing. This is a content-authoring problem rather than
       a technical defect, which is why purely technical audits miss it.
+      This mode currently evaluates English-oriented question/register
+      patterns only. Pages explicitly declared as non-English (html lang)
+      are not evaluated at all; pages without a declared language may still
+      produce language-sensitive results.
     remediation: >
       Add headings phrased the way customers ask: "How much does the
       <product> cost?", "Which <product> is best for <use case>?". Mirror
@@ -974,11 +1028,10 @@ failure_modes:
     remediation: >
       No site change is implied by this finding on its own. Load the URL
       manually with a plain HTTP client and a generic user-agent to see what
-      was actually returned. If it is a block or challenge page, that is the
-      same access problem HTTP_ERROR_STATUS_BLOCKED describes and the same
-      remediation applies. If it is genuine content, this audit under-counted
-      that page — a widened or added fingerprint would let it be confirmed
-      as blocked-or-not on a future run rather than left undetermined.
+      was actually returned. If it is a block or challenge page, AI crawlers
+      are almost certainly stopped by it too: check which automated
+      user-agents your CDN or firewall lets through. If it is genuine
+      content, this audit could not tell, and that page went unread.
     recovery_strategy: manual_investigation
     recommended_tool: none
     audit_finding_title: "Error-Status Response Could Not Be Confirmed As Blocked Or Genuine"

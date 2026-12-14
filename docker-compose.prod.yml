@@ -1,0 +1,46 @@
+# Production overrides, layered on docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# See docs/DEPLOY.md.
+services:
+  app:
+    # Not published: only Caddy can reach the app. That is what makes
+    # trusting X-Forwarded-For safe below, and so what makes the per-visitor
+    # rate limit see real visitor addresses instead of Caddy's.
+    ports: !reset []
+    command:
+      - uvicorn
+      - braiaudit.server:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --proxy-headers
+      - --forwarded-allow-ips=*
+    environment:
+      # Headless renders per audit: fuller results, ~300-500 MB RAM while a
+      # render runs (needs the 4 GB VM). Set to 0 on a 1-2 GB box: render-
+      # dependent checks are then reported as a limitation, not skipped silently.
+      BRAIAUDIT_MAX_RENDER_PAGES: "3"
+      BRAIAUDIT_AUDITS_PER_HOUR: "5"
+      BRAIAUDIT_MAX_QUEUE: "10"
+      # "What assistants say": on only when .env sets GEMINI_API_KEY (use a
+      # free-tier key, billing off). Asked once per audit, capped per day.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      BRAIAUDIT_ASSISTANT_DAILY_CALLS: "120"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"      # needed for the certificate challenge and the HTTP->HTTPS redirect
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env, e.g. brand-audit.centralindia.cloudapp.azure.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # certificates: losing these forces re-issuing
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

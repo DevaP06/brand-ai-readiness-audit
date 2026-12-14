@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+
+import pytest
 import responses
 
 from braiaudit.fetch import observe
@@ -408,3 +411,363 @@ def test_error_stub_seed_yields_an_access_finding_and_no_fabricated_defects():
     assert report["meta"]["crawl"]["pages_rendered"] == 0
     # The stub's title must never become a brand name for the site.
     assert report["site_info"]["brand_name_candidates"] == []
+
+
+@responses.activate
+def test_robots_disallow_is_reevaluated_per_path_within_one_origin():
+    """Regression: the per-origin robots cache used to freeze the allow/deny
+    verdict of the first URL, so a robots file allowing `/` but disallowing
+    `/private/` was treated as allow-all for every later page."""
+    responses.add(
+        responses.GET,
+        "https://example.com/robots.txt",
+        body="User-agent: *\nDisallow: /private\n",
+        status=200,
+    )
+    responses.add(responses.GET, "https://example.com/sitemap.xml", status=404)
+    responses.add(
+        responses.GET,
+        "https://example.com/",
+        body="<html><body><p>Welcome</p></body></html>",
+        status=200,
+        content_type="text/html",
+    )
+
+    cache: dict = {}
+    allowed = observe("https://example.com/", user_agent="TestBot/1.0", origin_cache=cache)
+    blocked = observe(
+        "https://example.com/private/x", user_agent="TestBot/1.0", origin_cache=cache
+    )
+
+    assert "robots_txt_disallow" not in allowed["signals"]
+    assert allowed["http_status"] == 200
+    # No stub for /private/x: if observe() fetched it despite the disallow,
+    # `responses` raises ConnectionError and fails the test.
+    assert "robots_txt_disallow" in blocked["signals"]
+    assert blocked["http_status"] is None
+
+
+@responses.activate
+def test_long_retry_after_is_honoured_without_an_immediate_refetch():
+    """Regression: a 429 with Retry-After of an hour used to be re-requested
+    5 seconds later; the server's requested delay must be taken at its word."""
+    responses.add(responses.GET, "https://example.com/robots.txt", status=404)
+    responses.add(responses.GET, "https://example.com/sitemap.xml", status=404)
+    responses.add(
+        responses.GET,
+        "https://example.com/",
+        status=429,
+        headers={"Retry-After": "3600"},
+    )
+
+    result = observe("https://example.com/", user_agent="TestBot/1.0")
+
+    assert "http_429_rate_limit" in result["signals"]
+    assert responses.assert_call_count("https://example.com/", 1) is True  # no retry GET
+
+
+@responses.activate
+def test_xhtml_page_body_is_read_not_silently_dropped():
+    """Regression: `application/xhtml+xml` matched no body-extraction rule,
+    so a 200 XHTML page returned zero signals — a false clean."""
+    responses.add(responses.GET, "https://example.com/robots.txt", status=404)
+    responses.add(responses.GET, "https://example.com/sitemap.xml", status=404)
+    responses.add(
+        responses.GET,
+        "https://example.com/",
+        body="<html><head><title>XHTML page</title></head>"
+        "<body><p>"
+        + "A real page with real prose content for the reader. " * 10
+        + "</p></body></html>",
+        status=200,
+        content_type="application/xhtml+xml",
+    )
+
+    result = observe("https://example.com/", user_agent="TestBot/1.0")
+
+    assert result["http_status"] == 200
+    assert result["raw_text_length"] > 0
+    assert "low_raw_text" not in result["signals"]
+
+
+# --- Sitemap handling: index expansion, bounded and honest -----------------
+
+def _sitemap(loc_mod_pairs, kind="urlset"):
+    body = "".join(
+        f"<{'url' if kind == 'urlset' else 'sitemap'}>"
+        f"<loc>{loc}</loc>{f'<lastmod>{mod}</lastmod>' if mod else ''}"
+        f"</{'url' if kind == 'urlset' else 'sitemap'}>"
+        for loc, mod in loc_mod_pairs
+    )
+    root = "urlset" if kind == "urlset" else "sitemapindex"
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<{root} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</{root}>'
+    )
+
+
+@responses.activate
+def test_sitemap_index_expands_children():
+    """A sitemapindex's <loc> entries are child sitemaps, not pages. The old
+    parser returned them as the page-URL set, so every real page read as
+    'not in sitemap' and per-page lastmod analysis ran over child dates."""
+    import requests as rq
+
+    from braiaudit.fetch import fetch_sitemap_urls
+
+    responses.add(
+        responses.GET, "https://example.com/sitemap.xml",
+        body=_sitemap([
+            ("https://example.com/sitemap-pages.xml", "2026-01-01"),
+            ("https://example.com/sitemap-posts.xml", "2026-02-01"),
+        ], kind="sitemapindex"), status=200,
+    )
+    responses.add(
+        responses.GET, "https://example.com/sitemap-pages.xml",
+        body=_sitemap([("https://example.com/about", "2026-01-02"),
+                       ("https://example.com/pricing", None)]), status=200,
+    )
+    responses.add(
+        responses.GET, "https://example.com/sitemap-posts.xml",
+        body=_sitemap([("https://example.com/blog/1", "2026-03-03")]), status=200,
+    )
+
+    pages, skipped = fetch_sitemap_urls("https://example.com", [], rq.Session())
+
+    assert all(not url.endswith(".xml") for url in pages)
+    assert set(pages) == {
+        "https://example.com/about",
+        "https://example.com/pricing",
+        "https://example.com/blog/1",
+    }
+    # lastmod is paired with its own page URL, not a parallel list.
+    assert pages["https://example.com/about"] == "2026-01-02"
+    assert pages["https://example.com/pricing"] is None
+    assert pages["https://example.com/blog/1"] == "2026-03-03"
+    assert skipped == []
+
+
+@responses.activate
+def test_sitemap_index_skips_malformed_child():
+    import requests as rq
+
+    from braiaudit.fetch import fetch_sitemap_urls
+
+    responses.add(
+        responses.GET, "https://example.com/sitemap.xml",
+        body=_sitemap([
+            ("https://example.com/sitemap-bad.xml", ""),
+            ("https://example.com/sitemap-good.xml", ""),
+        ], kind="sitemapindex"), status=200,
+    )
+    responses.add(
+        responses.GET, "https://example.com/sitemap-bad.xml",
+        body="<urlset><loc>unclosed", status=200,
+    )
+    responses.add(
+        responses.GET, "https://example.com/sitemap-good.xml",
+        body=_sitemap([("https://example.com/ok", "2026-04-01")]), status=200,
+    )
+
+    pages, skipped = fetch_sitemap_urls("https://example.com", [], rq.Session())
+
+    assert pages == {"https://example.com/ok": "2026-04-01"}
+
+
+@responses.activate
+def test_sitemap_index_skips_nested_index_and_cross_origin_children():
+    """A nested index and a third-party child sitemap must never have their
+    URLs read as pages; both are skipped with a recorded reason."""
+    import requests as rq
+
+    from braiaudit.fetch import fetch_sitemap_urls
+
+    responses.add(
+        responses.GET, "https://example.com/sitemap.xml",
+        body=_sitemap([
+            ("https://example.com/sitemap-inner.xml", ""),
+            ("https://other.example.org/sitemap.xml", ""),
+        ], kind="sitemapindex"), status=200,
+    )
+    responses.add(
+        responses.GET, "https://example.com/sitemap-inner.xml",
+        body=_sitemap([
+            ("https://example.com/sitemap-deeper.xml", ""),
+        ], kind="sitemapindex"), status=200,
+    )
+
+    pages, skipped = fetch_sitemap_urls("https://example.com", [], rq.Session())
+
+    assert pages == {}
+    assert any("nested sitemap index" in s for s in skipped)
+    assert any("cross-origin" in s for s in skipped)
+    # The nested index's own children were never requested.
+    assert not any("sitemap-deeper" in c.request.url for c in responses.calls)
+
+
+@responses.activate
+def test_plain_urlset_returns_pages_with_lastmods():
+    import requests as rq
+
+    from braiaudit.fetch import fetch_sitemap_urls
+
+    responses.add(
+        responses.GET, "https://example.com/sitemap.xml",
+        body=_sitemap([("https://example.com/a", "2026-05-01"),
+                       ("https://example.com/b", "2026-06-01")]), status=200,
+    )
+
+    pages, skipped = fetch_sitemap_urls("https://example.com", [], rq.Session())
+
+    assert pages == {"https://example.com/a": "2026-05-01",
+                     "https://example.com/b": "2026-06-01"}
+    assert skipped == []
+
+
+# --- URL canonicalization: case-insensitive hosts, case-sensitive paths ----
+
+def test_canonical_lowercases_host_and_preserves_path_case():
+    from braiaudit.fetch import canonical_crawl_url, site_label
+
+    assert site_label("EXAMPLE.COM") == "example.com"
+    assert (
+        canonical_crawl_url("https://EXAMPLE.COM/docs/API#Top")
+        == "https://example.com/docs/API"
+    )
+    # The path is case-sensitive; a content-management URL that differs only
+    # by path case is a different page, not a duplicate spelling.
+    assert canonical_crawl_url("https://example.com/About") == "https://example.com/About"
+
+
+def test_tracking_params_stripped_meaningful_params_preserved():
+    from braiaudit.fetch import canonical_crawl_url
+
+    assert canonical_crawl_url("https://example.com/pricing?utm_source=x") == (
+        "https://example.com/pricing"
+    )
+    assert canonical_crawl_url("https://example.com/pricing?page=2") == (
+        "https://example.com/pricing?page=2"
+    )
+    assert canonical_crawl_url("https://example.com/product?id=1&utm_source=x&fbclid=abc") == (
+        "https://example.com/product?id=1"
+    )
+    assert canonical_crawl_url("https://example.com/search?q=things+to+buy&gclid=xyz") == (
+        "https://example.com/search?q=things+to+buy"
+    )
+
+
+# ---------------------------------------------------------------------------
+# SSRF: the crawler must not fetch non-public addresses.
+#
+# Harmless while the operator chose the URL and read their own output. Behind
+# a public form that inverts — an attacker chooses the URL and the report
+# hands back the response, since the page title becomes a brand-name
+# candidate and the body feeds the evidence strings.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1:8731/",          # loopback
+        "https://169.254.169.254/",        # cloud instance metadata
+        "http://10.0.0.5/",                # RFC1918
+        "http://192.168.1.1/",             # RFC1918
+        "http://100.64.0.1/",              # CGNAT
+        "http://[::1]/",                   # IPv6 loopback
+        "http://0.0.0.0/",                 # unspecified
+        "http://[::ffff:127.0.0.1]/",      # IPv4-mapped loopback
+    ],
+)
+def test_non_public_addresses_are_refused(url):
+    from braiaudit.fetch import BlockedAddressError, _assert_public_address
+
+    with pytest.raises(BlockedAddressError):
+        _assert_public_address(url)
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "gopher://x/", "ftp://x/"])
+def test_non_http_schemes_are_refused(url):
+    from braiaudit.fetch import BlockedAddressError, _assert_public_address
+
+    with pytest.raises(BlockedAddressError):
+        _assert_public_address(url)
+
+
+def test_unresolvable_host_is_allowed_through():
+    """Not a hole: if the name does not resolve, the connection cannot
+    succeed either, so there is nothing to defend against. Letting it pass
+    keeps the existing connection_failed observation — and keeps the mocked,
+    network-free tests in this suite working."""
+    from braiaudit.fetch import _assert_public_address
+
+    _assert_public_address("https://no-such-host.invalid/")
+
+
+def test_observe_refuses_a_live_loopback_service_and_leaks_nothing():
+    """The end-to-end case, against a real socket rather than a mock.
+
+    Before the guard this returned HTTP 200, put the internal page's title in
+    brand_name_candidates and its body in raw_html — both of which reach the
+    final report. It must now come back as an unreachable host with no
+    content retained.
+    """
+    import http.server
+    import socketserver
+    import threading
+
+    from braiaudit.fetch import observe
+
+    body = (
+        b"<html><head><title>internal-admin-db PROD</title></head>"
+        b"<body>DB_PASSWORD=hunter2-prod</body></html>"
+    )
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    with socketserver.TCPServer(("127.0.0.1", 0), Handler) as srv:
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            result = observe(f"http://127.0.0.1:{port}/", user_agent="TestBot/1.0")
+        finally:
+            srv.shutdown()
+
+    assert result["http_status"] is None
+    assert "connection_failed" in result["signals"]
+    assert result.get("raw_html") is None
+    assert not result.get("brand_name_candidates")
+    # And nothing from the internal page survived anywhere in the observation.
+    assert "hunter2" not in json.dumps(result)
+    assert "internal-admin-db" not in json.dumps(result)
+
+
+def test_public_address_is_allowed():
+    """The guard must not simply refuse everything — otherwise the tests above
+    would pass against a crawler that fetches nothing at all."""
+    from braiaudit.fetch import _assert_public_address
+
+    _assert_public_address("https://93.184.216.34/")
+    _assert_public_address("http://[2606:2800:220:1:248:1893:25c8:1946]/")
+
+
+def test_cloudflare_challenge_is_recognised_by_its_header():
+    """Cloudflare signals a challenge with the header *name* cf-mitigated. The
+    detector only searched header values, so this never matched and LeetCode's
+    challenge was reported as an unconfirmed 403 instead of a block."""
+    from braiaudit.fetch import _detect_anti_bot
+
+    body = "<html><head><title>Something unfamiliar</title></head></html>"
+    assert _detect_anti_bot(403, {"CF-Mitigated": "challenge"}, body) == "cf-mitigated: challenge"
+    # Only a challenge value counts, and only on the statuses it applies to.
+    assert _detect_anti_bot(403, {"cf-mitigated": "block"}, body) is None
+    assert _detect_anti_bot(200, {"cf-mitigated": "challenge"}, body) is None

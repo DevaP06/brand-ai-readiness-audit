@@ -38,6 +38,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
+import requests
+
 from braiaudit.fetch import registrable_domain
 from braiaudit.schemas import validate
 
@@ -89,6 +91,12 @@ _QUESTION_FACT_RELEVANCE: dict[str, dict[str, frozenset[str]]] = {
         "confirms": frozenset({"legal_name"}),
     },
 }
+
+# Questions asking for one fact, where a correct, terse answer ("Bengaluru,
+# India") need not restate the brand name. The brand-keyword check below
+# would read those as entity confusion, so it skips them; the verified facts
+# routed above still catch a wrong answer.
+_SINGLE_FACT_QUESTIONS = frozenset({"brand_location", "brand_domain", "brand_operator"})
 
 # Applied to a question id absent from the table: compare nothing. A new
 # question must opt in explicitly rather than silently inherit every check.
@@ -240,6 +248,76 @@ class RecordedAnswerProvider:
             provider=self.name,
             model=self.model,
             config=self.config,
+        )
+
+
+class GeminiProvider:
+    """Google Gemini over its REST API (`generateContent`).
+
+    Meant for a free-tier key on a Google project with billing off: Google
+    cannot charge it, and exhausted quota comes back as `rate_limited`
+    rather than an exception. `daily_limit` caps calls per UTC day on top
+    of Google's own quota, so one busy day can't spend all of it. The key
+    travels in a header, never the URL, so it can't land in a log line.
+    """
+
+    name = "gemini"
+    _URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+    def __init__(self, api_key: str, model: str, daily_limit: int, timeout_s: float = 30.0):
+        self._key = api_key
+        self.model = model
+        self.daily_limit = daily_limit
+        self.timeout_s = timeout_s
+        # ponytail: in-memory, unlocked counter; reset on restart. Fine with
+        # the server's single audit worker; move it into the DB if calls
+        # ever come from several threads or processes.
+        self._day = ""
+        self._calls = 0
+
+    def _failed(self, category: str) -> AssistantResponse:
+        return AssistantResponse(
+            question_id="", answer=None, status="error", provider=self.name,
+            model=self.model, error_category=category,
+        )
+
+    def query(self, question: str, context: str | None) -> AssistantResponse:
+        today = datetime.now(timezone.utc).date().isoformat()
+        if today != self._day:
+            self._day, self._calls = today, 0
+        if self._calls >= self.daily_limit:
+            return self._failed("daily_limit")
+        self._calls += 1
+
+        try:
+            r = requests.post(
+                self._URL.format(model=self.model),
+                headers={"x-goog-api-key": self._key},
+                json={"contents": [{"parts": [{"text": build_prompt(question, context)}]}]},
+                timeout=self.timeout_s,
+            )
+        except requests.Timeout:
+            return self._failed("timeout")
+        except requests.RequestException:
+            return self._failed("network")
+
+        if r.status_code == 429:
+            return self._failed("rate_limited")
+        if r.status_code in (401, 403) or (r.status_code == 400 and "API_KEY" in r.text):
+            return self._failed("auth")
+        if r.status_code == 404:
+            return self._failed("model_not_found")
+        if not r.ok:
+            return self._failed(f"http_{r.status_code}")
+        try:
+            parts = r.json()["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts).strip()
+        except (ValueError, KeyError, IndexError, TypeError):
+            text = ""
+        if not text:  # no candidate, or the answer was withheld by a safety filter
+            return self._failed("empty_response")
+        return AssistantResponse(
+            question_id="", answer=text, status="ok", provider=self.name, model=self.model
         )
 
 
@@ -537,7 +615,11 @@ def compare_answer(response: AssistantResponse, facts: VerifiedFacts) -> Observa
             )
 
     name_present = _mentions(answer_lower, facts.brand_name.value)
-    if not name_present and facts.brand_name.status != "unknown":
+    if (
+        not name_present
+        and facts.brand_name.status != "unknown"
+        and response.question_id not in _SINGLE_FACT_QUESTIONS
+    ):
         return Observation(
             status="assistant_entity_confusion",
             signals=["expected_brand_keyword_absent_from_substantive_answer"],
@@ -593,8 +675,8 @@ def compare_answer(response: AssistantResponse, facts: VerifiedFacts) -> Observa
         signals=["no_verified_fact_applicable"],
         basis="heuristic",
         notes="No verified fact was applicable to this question, so nothing was "
-        "confirmed — only that no contradiction or confusion signal fired. The "
-        "brand keyword was present.",
+        "confirmed — only that no contradiction or confusion signal fired."
+        + (" The brand keyword was present." if name_present else ""),
     )
 
 

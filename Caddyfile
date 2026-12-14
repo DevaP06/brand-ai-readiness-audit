@@ -1,0 +1,10 @@
+# HTTPS in front of the app. SITE_ADDRESS comes from .env: with no domain,
+# use the VM's Azure DNS name (brand-audit.centralindia.cloudapp.azure.com).
+{$SITE_ADDRESS} {
+	encode gzip
+	reverse_proxy app:8000 {
+		# Live crawl progress is server-sent events: pass each one through
+		# immediately instead of buffering the response.
+		flush_interval -1
+	}
+}

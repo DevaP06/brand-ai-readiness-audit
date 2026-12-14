@@ -105,7 +105,15 @@ SITE_ADDRESS=brand-audit-yourname.centralindia.cloudapp.azure.com
 EOF
 ```
 
-Later, the assistant API key goes in this same file, on its own line.
+Optional: to have the report ask an AI assistant how it describes each
+brand, add a free Gemini key from [Google AI Studio](https://aistudio.google.com/apikey),
+on a Google project with **billing off** so it can never be charged:
+
+```bash
+echo "GEMINI_API_KEY=your-key" >> .env
+```
+
+Without it, that part of the report says no assistant is connected.
 
 ## 7. Start it
 
@@ -148,6 +156,8 @@ All set in `docker-compose.prod.yml`, under `app.environment`:
 | `BRAIAUDIT_MAX_RENDER_PAGES` | `3` | Headless renders per audit. `3` gives fuller results and needs the 4 GB VM; `0` is fast and light for a 1-2 GB VM |
 | `BRAIAUDIT_AUDITS_PER_HOUR` | `5` | Audits one visitor can start per hour |
 | `BRAIAUDIT_MAX_QUEUE` | `10` | Audits waiting or running before new ones are refused |
+| `BRAIAUDIT_ASSISTANT_DAILY_CALLS` | `120` | Gemini calls per day, 6 per audit; past it the report says the limit was reached |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model, if that one is retired or over quota |
 
 The crawler refuses the cloud metadata address (`169.254.169.254`), and
 Azure's metadata service also rejects any request without a `Metadata: true`

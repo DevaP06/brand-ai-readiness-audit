@@ -27,6 +27,7 @@ from braiaudit.schemas import validate  # noqa: E402
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("BRAIAUDIT_DB", str(tmp_path / "jobs.db"))
     monkeypatch.setenv("BRAIAUDIT_MAX_RENDER_PAGES", "0")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with TestClient(server.app) as c:  # context manager runs the lifespan
         yield c
 
@@ -203,3 +204,38 @@ def test_full_queue_refuses_new_audits(client, monkeypatch):
     r = client.post("/api/audits", json={"domain": "example.com"})
     assert r.status_code == 503
     assert "queue is full" in r.json()["detail"]
+
+
+def test_assistant_is_asked_once_per_audit_never_per_page_view(client, monkeypatch):
+    server._executor.submit(lambda: None).result()  # drain audits earlier tests queued
+    monkeypatch.setattr(server, "run_audit", _fake_run_audit)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    server._gemini.cache_clear()
+    asked = []
+
+    def fake_query(self, question, context):
+        asked.append(question)
+        return server.assistant.AssistantResponse(
+            question_id="", answer="Example runs example.com.", status="ok", provider="gemini")
+
+    monkeypatch.setattr(server.assistant.GeminiProvider, "query", fake_query)
+    job = _wait(client, client.post("/api/audits", json={"domain": "example.com"}).json()["id"])
+    assert "representation_json" not in job
+
+    reps = [client.get(f"/api/audits/{job['id']}/representation").json() for _ in range(3)]
+    assert len(asked) == 6  # the six questions, once, however often the page is viewed
+    assert reps[0] == reps[2] and reps[0]["summary"]["questions_evaluated"] == 6
+    server._gemini.cache_clear()
+
+
+def test_databases_from_before_the_representation_column_still_open(tmp_path, monkeypatch):
+    db_file = tmp_path / "old.db"
+    with sqlite3.connect(db_file) as db:
+        db.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, domain TEXT NOT NULL, status TEXT NOT NULL, "
+                   "created_at TEXT NOT NULL, finished_at TEXT, report_json TEXT, error TEXT)")
+        db.execute("INSERT INTO jobs VALUES ('old', 'example.com', 'done', 'then', 'then', ?, NULL)",
+                   (json.dumps(_fake_run_audit("example.com", on_page=lambda _: None)),))
+    monkeypatch.setenv("BRAIAUDIT_DB", str(db_file))
+    with TestClient(server.app) as c:
+        rep = c.get("/api/audits/old/representation").json()
+    assert rep["summary"]["questions_evaluated"] == 0  # old audit: honest, and nothing spent

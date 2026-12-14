@@ -54,7 +54,7 @@ export default function Representation({ load }: { load: () => Promise<Represent
         <h2 id="answers-title">What assistants say</h2>
         <p className="muted">
           {asked === 0
-            ? "No assistant is connected to this server, so these questions haven't been asked. When one is, each answer is compared with the facts above."
+            ? unanswered(data)
             : `${asked} of ${data.summary.questions_asked} questions answered: ${data.summary.consistent} consistent with the site, ${data.summary.discrepancies} not.`}
         </p>
         <ol className="answers">
@@ -77,6 +77,19 @@ export default function Representation({ load }: { load: () => Promise<Represent
       <p className="disclaimer">{data.disclaimer}</p>
     </div>
   );
+}
+
+/** Why no question was answered: nothing connected, or a connected
+ *  assistant that couldn't answer this time. */
+function unanswered(data: RepresentationData) {
+  const failure = data.questions.find((q) => q.status === "error")?.error_category;
+  if (!failure)
+    return "No assistant is connected to this server, so these questions haven't been asked. When one is, each answer is compared with the facts above.";
+  if (failure === "daily_limit")
+    return "Today's limit of assistant questions was reached before this audit, so these weren't asked. Audits run tomorrow will include them.";
+  if (failure === "rate_limited")
+    return "The assistant was too busy to answer when this audit ran. A new audit later will include its answers.";
+  return "The assistant couldn't be reached when this audit ran, so these questions weren't answered.";
 }
 
 function formatValue(value: VerifiedFact["value"]) {

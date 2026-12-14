@@ -14,6 +14,7 @@ how many headless browsers can be alive at once.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import math
 import os
@@ -45,7 +46,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     created_at  TEXT NOT NULL,
     finished_at TEXT,
     report_json TEXT,
-    error       TEXT
+    error       TEXT,
+    representation_json TEXT
 )
 """
 
@@ -124,8 +126,40 @@ def _run_job(job_id: str, domain: str) -> None:
         _update(job_id, status="failed", error=error, finished_at=_now())
         events.append({"type": "failed", "error": error})
         return
-    _update(job_id, status="done", report_json=json.dumps(report), finished_at=_now())
+    _update(
+        job_id,
+        status="done",
+        report_json=json.dumps(report),
+        representation_json=_representation(report),
+        finished_at=_now(),
+    )
     events.append({"type": "done"})
+
+
+def _assistant_provider() -> assistant.AssistantProvider | None:
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        return None
+    return _gemini(
+        key,
+        os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
+        int(os.environ.get("BRAIAUDIT_ASSISTANT_DAILY_CALLS", "120")),
+    )
+
+
+# One instance per configuration, so its daily call counter spans audits.
+@functools.lru_cache(maxsize=1)
+def _gemini(key: str, model: str, daily_limit: int) -> assistant.GeminiProvider:
+    return assistant.GeminiProvider(key, model, daily_limit)
+
+
+def _representation(report: dict[str, Any]) -> str | None:
+    # Asked once, here in the single audit worker, and stored. Serving it is
+    # then a read, so reloading the page can never spend assistant quota.
+    try:
+        return json.dumps(assistant.evaluate_representation(report, provider=_assistant_provider()))
+    except Exception:  # noqa: BLE001 — the audit itself succeeded; the route falls back
+        return None
 
 
 def _normalise_domain(raw: str) -> str:
@@ -141,6 +175,11 @@ def _normalise_domain(raw: str) -> str:
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     with _db() as db:
         db.execute(_SCHEMA)
+        # Databases created before the column existed.
+        try:
+            db.execute("ALTER TABLE jobs ADD COLUMN representation_json TEXT")
+        except sqlite3.OperationalError:
+            pass
         # A job the previous process was running can never finish now. Left
         # as "running" it would spin a client forever; say what happened.
         db.execute(
@@ -223,6 +262,7 @@ def create_audit(request: AuditRequest, http: Request) -> dict[str, str]:
 def get_audit(job_id: str) -> dict[str, Any]:
     job = _job(job_id)
     report_json = job.pop("report_json")
+    job.pop("representation_json")
     return {**job, "report": json.loads(report_json) if report_json else None}
 
 
@@ -261,8 +301,10 @@ def get_representation(job_id: str) -> dict[str, Any]:
     job = _job(job_id)
     if job["status"] != "done":
         raise HTTPException(status_code=409, detail="the audit has not finished")
-    # No provider configured: every question comes back honestly
-    # not_evaluated, alongside the facts the audit did verify.
+    if job["representation_json"]:
+        return json.loads(job["representation_json"])
+    # Audits from before this was stored: answered without a provider, so
+    # every question comes back honestly not_evaluated and nothing is spent.
     return assistant.evaluate_representation(json.loads(job["report_json"]))
 
 

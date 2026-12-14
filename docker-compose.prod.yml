@@ -21,6 +21,10 @@ services:
       BRAIAUDIT_MAX_RENDER_PAGES: "3"
       BRAIAUDIT_AUDITS_PER_HOUR: "5"
       BRAIAUDIT_MAX_QUEUE: "10"
+      # "What assistants say": on only when .env sets GEMINI_API_KEY (use a
+      # free-tier key, billing off). Asked once per audit, capped per day.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      BRAIAUDIT_ASSISTANT_DAILY_CALLS: "120"
     restart: unless-stopped
 
   caddy:

@@ -13,6 +13,7 @@ import copy
 
 from braiaudit.assistant import (
     AssistantResponse,
+    GeminiProvider,
     NullProvider,
     RecordedAnswerProvider,
     VerifiedFact,
@@ -589,3 +590,47 @@ def test_caller_supplied_brand_name_remains_verified():
     facts = extract_verified_facts(PHASE2_REPORT, brand_name="Example Corp")
     assert facts.brand_name.status == "verified"
     assert facts.brand_name.source == "caller_supplied"
+
+
+# --- Gemini provider (HTTP faked: no key, no network) -----------------------
+
+
+class _FakeResponse:
+    def __init__(self, status, body):
+        self.status_code, self._body = status, body
+        self.ok = status < 400
+        self.text = str(body)
+
+    def json(self):
+        return self._body
+
+
+def test_gemini_provider_answers_maps_failures_and_honours_the_daily_cap(monkeypatch):
+    sent = []
+    replies = [
+        _FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": " Example is a site. "}]}}]}),
+        _FakeResponse(429, {}),
+        _FakeResponse(200, {"candidates": []}),  # withheld by a safety filter
+    ]
+
+    def fake_post(url, headers, json, timeout):
+        sent.append((url, headers, json))
+        return replies.pop(0)
+
+    monkeypatch.setattr("braiaudit.assistant.requests.post", fake_post)
+    provider = GeminiProvider("secret-key", "gemini-test", daily_limit=3)
+
+    ok = provider.query("What is Example?", None)
+    assert (ok.status, ok.answer, ok.model) == ("ok", "Example is a site.", "gemini-test")
+    url, headers, body = sent[0]
+    assert "secret-key" not in url and headers == {"x-goog-api-key": "secret-key"}
+    assert "untrusted" in body["contents"][0]["parts"][0]["text"]  # build_prompt's framing
+
+    assert provider.query("q", None).error_category == "rate_limited"
+    assert provider.query("q", None).error_category == "empty_response"
+    capped = provider.query("q", None)  # 4th call, limit 3: refused before any request
+    assert (capped.status, capped.error_category, len(sent)) == ("error", "daily_limit", 3)
+
+    report = evaluate_representation(PHASE2_REPORT, provider=provider)
+    assert is_valid(report, "assistant-representation")
+    assert all(q["error_category"] == "daily_limit" for q in report["questions"])

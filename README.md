@@ -1,6 +1,6 @@
 # Brand AI Readiness Audit
 
-[![CI](https://github.com/DevaP06/brand-ai-readiness-audit/actions/workflows/ci.yml/badge.svg?branch=final_submission)](https://github.com/DevaP06/brand-ai-readiness-audit/actions/workflows/ci.yml?query=branch%3Afinal_submission)
+[![CI](https://github.com/DevaP06/brand-ai-readiness-audit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DevaP06/brand-ai-readiness-audit/actions/workflows/ci.yml?query=branch%3Amain)
 
 An [Agent Skill](https://agentskills.io) marketplace that audits any website
 for **AI readiness** — why AI assistants may not find, read, quote, or

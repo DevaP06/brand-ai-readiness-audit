@@ -92,6 +92,12 @@ _QUESTION_FACT_RELEVANCE: dict[str, dict[str, frozenset[str]]] = {
     },
 }
 
+# Questions asking for one fact, where a correct, terse answer ("Bengaluru,
+# India") need not restate the brand name. The brand-keyword check below
+# would read those as entity confusion, so it skips them; the verified facts
+# routed above still catch a wrong answer.
+_SINGLE_FACT_QUESTIONS = frozenset({"brand_location", "brand_domain", "brand_operator"})
+
 # Applied to a question id absent from the table: compare nothing. A new
 # question must opt in explicitly rather than silently inherit every check.
 _NO_RELEVANT_FACTS: dict[str, frozenset[str]] = {
@@ -609,7 +615,11 @@ def compare_answer(response: AssistantResponse, facts: VerifiedFacts) -> Observa
             )
 
     name_present = _mentions(answer_lower, facts.brand_name.value)
-    if not name_present and facts.brand_name.status != "unknown":
+    if (
+        not name_present
+        and facts.brand_name.status != "unknown"
+        and response.question_id not in _SINGLE_FACT_QUESTIONS
+    ):
         return Observation(
             status="assistant_entity_confusion",
             signals=["expected_brand_keyword_absent_from_substantive_answer"],
@@ -665,8 +675,8 @@ def compare_answer(response: AssistantResponse, facts: VerifiedFacts) -> Observa
         signals=["no_verified_fact_applicable"],
         basis="heuristic",
         notes="No verified fact was applicable to this question, so nothing was "
-        "confirmed — only that no contradiction or confusion signal fired. The "
-        "brand keyword was present.",
+        "confirmed — only that no contradiction or confusion signal fired."
+        + (" The brand keyword was present." if name_present else ""),
     )
 
 

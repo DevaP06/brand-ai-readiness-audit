@@ -634,3 +634,14 @@ def test_gemini_provider_answers_maps_failures_and_honours_the_daily_cap(monkeyp
     report = evaluate_representation(PHASE2_REPORT, provider=provider)
     assert is_valid(report, "assistant-representation")
     assert all(q["error_category"] == "daily_limit" for q in report["questions"])
+
+
+def test_terse_single_fact_answer_is_not_entity_confusion():
+    """"Where is Zerodha based?" -> "Bengaluru, India" is a correct answer that
+    needn't repeat the name; an open question that omits it still flags."""
+    def ask(qid, answer):
+        return compare_answer(AssistantResponse(qid, answer, "ok", "test"), _facts()).status
+
+    assert ask("brand_location", "Bengaluru, India") == "consistent"
+    assert ask("brand_operator", "Nithin and Nikhil Kamath.") == "consistent"
+    assert ask("brand_identity", "A discount brokerage in India.") == "assistant_entity_confusion"

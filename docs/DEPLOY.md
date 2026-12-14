@@ -85,7 +85,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ## 5. Get the code
 
 ```bash
-git clone -b final_submission https://github.com/yashghule9/brand-ai-readiness-audit.git
+git clone -b final_submission https://github.com/DevaP06/brand-ai-readiness-audit.git
 cd brand-ai-readiness-audit
 ```
 

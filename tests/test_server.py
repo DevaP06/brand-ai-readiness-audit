@@ -153,6 +153,8 @@ def test_spa_route_cannot_read_outside_dist(tmp_path, monkeypatch):
     dist = tmp_path / "dist"
     dist.mkdir()
     (dist / "index.html").write_text("APP SHELL")
+    (dist / "assets").mkdir()
+    (dist / "assets" / "index-abc123.js").write_text("BUNDLE")
     (tmp_path / "secret.txt").write_text("TOP SECRET")
     monkeypatch.setenv("BRAIAUDIT_WEB_DIST", str(dist))
     monkeypatch.setenv("BRAIAUDIT_DB", str(tmp_path / "jobs.db"))
@@ -160,7 +162,12 @@ def test_spa_route_cannot_read_outside_dist(tmp_path, monkeypatch):
     mod = importlib.reload(server)  # _DIST is read at import
     try:
         with TestClient(mod.app) as c:
-            assert c.get("/audit/abc123").text == "APP SHELL"  # client route
+            shell = c.get("/audit/abc123")
+            assert shell.text == "APP SHELL"  # client route
+            # A deploy must reach browsers: the shell is always revalidated,
+            # fingerprinted bundles are cached for good.
+            assert shell.headers["cache-control"] == "no-cache"
+            assert "immutable" in c.get("/assets/index-abc123.js").headers["cache-control"]
             leaked = c.get("/%2e%2e/secret.txt").text
             assert "TOP SECRET" not in leaked
             assert c.get("/api/unknown").status_code == 404  # API never shadowed

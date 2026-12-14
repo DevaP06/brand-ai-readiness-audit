@@ -328,7 +328,13 @@ if _DIST.is_dir():
         root = _DIST.resolve()
         file = (root / path).resolve()
         # Resolve-then-contain: a "../" path must not read outside dist/.
+        # Vite fingerprints everything under assets/, so those files never
+        # change and can be cached for good. Everything else, the app shell
+        # above all, must be revalidated, or a browser keeps loading an old
+        # build after a deploy.
         if path and file.is_relative_to(root) and file.is_file():
-            return FileResponse(file)
+            immutable = path.startswith("assets/")
+            cache = "public, max-age=31536000, immutable" if immutable else "no-cache"
+            return FileResponse(file, headers={"Cache-Control": cache})
         # Client-side routes (/audit/abc123) all load the app shell.
-        return FileResponse(root / "index.html")
+        return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})

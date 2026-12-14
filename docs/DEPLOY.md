@@ -157,7 +157,7 @@ All set in `docker-compose.prod.yml`, under `app.environment`:
 | `BRAIAUDIT_AUDITS_PER_HOUR` | `5` | Audits one visitor can start per hour |
 | `BRAIAUDIT_MAX_QUEUE` | `10` | Audits waiting or running before new ones are refused |
 | `BRAIAUDIT_ASSISTANT_DAILY_CALLS` | `120` | Gemini calls per day, 6 per audit; past it the report says the limit was reached |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model, if that one is retired or over quota |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model. Google retires models for new keys; its error message names the replacement |
 
 The crawler refuses the cloud metadata address (`169.254.169.254`), and
 Azure's metadata service also rejects any request without a `Metadata: true`

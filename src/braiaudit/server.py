@@ -142,7 +142,7 @@ def _assistant_provider() -> assistant.AssistantProvider | None:
         return None
     return _gemini(
         key,
-        os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
+        os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         int(os.environ.get("BRAIAUDIT_ASSISTANT_DAILY_CALLS", "120")),
     )
 
